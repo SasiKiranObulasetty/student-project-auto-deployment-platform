@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: student-project-auto-deployment-platform
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SPADP_DATABASE_URL
+        value: sqlite:///data/platform.db
+      - key: SPADP_COMMAND_TIMEOUT
+        value: "15"

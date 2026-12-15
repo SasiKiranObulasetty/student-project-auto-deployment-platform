@@ -1,0 +1,27 @@
+services:
+  auto-deploy-platform:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: student-auto-deploy-platform
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - SPADP_DATABASE_URL=sqlite:///data/platform.db
+      - SPADP_COMMAND_TIMEOUT=15
+    volumes:
+      - platform_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  platform_data:

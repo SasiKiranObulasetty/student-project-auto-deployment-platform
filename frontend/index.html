@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Project Auto-Deployment Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">⚡</div>
+      <div>
+        <h1>Student Project Auto-Deployment Platform</h1>
+        <p class="subtitle">Stack Detection · Hardened Docker &amp; CI/CD Generation · Sandboxed Pipeline Runner</p>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span id="health-pill" class="pill pill-neutral">Checking API...</span>
+      <span id="workspace-count-pill" class="pill pill-neutral">0 workspaces</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Rail: Inspector & Registered Projects -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Project Inspector</h2>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-mode="workspace">Sample Workspace</button>
+          <button type="button" class="tab-btn" data-mode="metadata">Custom Metadata</button>
+          <button type="button" class="tab-btn" data-mode="security">Sandbox Probe</button>
+        </div>
+
+        <!-- Mode A: Sample Workspace -->
+        <div id="mode-workspace" class="mode-panel active">
+          <p class="help-text">Inspect a sandboxed student repository inside the allowed sample workspace.</p>
+          <div id="workspace-list" class="workspace-list">
+            <div class="empty-state">Loading sample workspaces...</div>
+          </div>
+          <form id="workspace-form" class="stack-form">
+            <label>
+              Workspace Relative Path
+              <input type="text" id="ws-path-input" placeholder="e.g. fastapi-student-api" required />
+            </label>
+            <label>
+              Custom Display Name (optional)
+              <input type="text" id="ws-name-input" placeholder="e.g. Study Planner API" />
+            </label>
+            <button type="submit" class="btn btn-primary">Inspect Workspace &amp; Generate Configs</button>
+          </form>
+        </div>
+
+        <!-- Mode B: Custom Metadata -->
+        <div id="mode-metadata" class="mode-panel">
+          <p class="help-text">Paste a student project file list and manifest without uploading source code.</p>
+          <div class="preset-row">
+            <button type="button" class="btn btn-ghost btn-xs" id="preset-fastapi">Preset: FastAPI</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="preset-react">Preset: React Vite</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="preset-nextjs">Preset: Next.js</button>
+          </div>
+          <form id="metadata-form" class="stack-form">
+            <label>
+              Project Name
+              <input type="text" id="meta-name" placeholder="campus-notes-api" required />
+            </label>
+            <label>
+              Files (one per line)
+              <textarea id="meta-files" rows="4" placeholder="main.py&#10;requirements.txt&#10;tests/test_main.py" required></textarea>
+            </label>
+            <label>
+              requirements.txt (optional)
+              <textarea id="meta-reqs" rows="3" placeholder="fastapi==0.115.0&#10;uvicorn==0.32.0&#10;pytest==8.3.3"></textarea>
+            </label>
+            <label>
+              package.json (optional)
+              <textarea id="meta-pkg" rows="3" placeholder='{"name":"demo","dependencies":{"react":"^18.3.1"}}'></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Detect Stack &amp; Generate</button>
+          </form>
+        </div>
+
+        <!-- Mode C: Security Sandbox Probe -->
+        <div id="mode-security" class="mode-panel">
+          <p class="help-text">Verify path-traversal blocking and strict allowlisted command execution.</p>
+          <form id="security-form" class="stack-form">
+            <label>
+              Workspace Path
+              <input type="text" id="sec-ws-path" value="fastapi-student-api" required />
+            </label>
+            <label>
+              Command Key
+              <input type="text" id="sec-cmd-key" value="python_syntax_check" required />
+            </label>
+            <div class="preset-row">
+              <button type="button" class="btn btn-ghost btn-xs" id="sec-test-valid">Valid Check</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="sec-test-traversal">Test ../ Traversal</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="sec-test-injection">Test Injection</button>
+            </div>
+            <button type="submit" class="btn btn-secondary">Execute Isolated Check</button>
+          </form>
+          <pre id="security-output" class="terminal-box compact">Awaiting sandbox check...</pre>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Inspected Projects</h2>
+          <button type="button" id="refresh-projects-btn" class="btn btn-ghost btn-xs">Refresh</button>
+        </div>
+        <div id="projects-list" class="projects-list">
+          <div class="empty-state">No projects inspected yet. Select a sample workspace above.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main Content: Stack Report, Pipeline Stage Logs, Artifact Viewer -->
+    <section class="workspace-main">
+      <div id="toast-banner" class="toast hidden" role="status"></div>
+
+      <!-- Empty Welcome State -->
+      <div id="no-project-selected" class="card welcome-card">
+        <h2>Ready to Containerize &amp; Validate Student Projects</h2>
+        <p>Select a sample workspace on the left (such as <code>fastapi-student-api</code>, <code>react-vite-portfolio</code>, <code>nextjs-campus-portal</code>, or <code>broken-python-syntax</code>) or submit custom metadata to inspect the stack, generate hardened Docker &amp; GitHub Actions configs, and run the 4-stage pipeline.</p>
+      </div>
+
+      <!-- Active Project Dashboard -->
+      <div id="project-dashboard" class="dashboard hidden">
+        <!-- Stack Detection Report -->
+        <section class="card">
+          <div class="card-header wrap">
+            <div>
+              <div class="title-row">
+                <h2 id="proj-title">Project</h2>
+                <span id="proj-stack-badge" class="pill pill-info">stack</span>
+                <span id="proj-deploy-state" class="pill pill-neutral">inspected</span>
+              </div>
+              <p id="proj-source-meta" class="help-text"></p>
+            </div>
+            <div class="header-actions">
+              <div class="readiness-box">
+                <span class="readiness-label">Readiness</span>
+                <strong id="proj-readiness">0/100</strong>
+                <div class="progress-track"><div id="proj-readiness-bar" class="progress-fill"></div></div>
+              </div>
+              <button type="button" id="delete-project-btn" class="btn btn-danger btn-xs">Delete</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-tile"><span>Framework</span><strong id="m-framework">-</strong></div>
+            <div class="metric-tile"><span>Runtime</span><strong id="m-runtime">-</strong></div>
+            <div class="metric-tile"><span>Package Mgr</span><strong id="m-pkgmgr">-</strong></div>
+            <div class="metric-tile"><span>Container Port</span><strong id="m-port">-</strong></div>
+            <div class="metric-tile"><span>Test Suite</span><strong id="m-tests">-</strong></div>
+            <div class="metric-tile wide"><span>Entrypoint</span><code id="m-entrypoint">-</code></div>
+          </div>
+
+          <div class="two-col-meta">
+            <div>
+              <h3>Detected Dependencies</h3>
+              <div id="proj-deps" class="chip-list"></div>
+            </div>
+            <div>
+              <h3>Security &amp; DevOps Warnings</h3>
+              <ul id="proj-warnings" class="warnings-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pipeline Stage Log Viewer -->
+        <section class="card">
+          <div class="card-header wrap">
+            <div>
+              <h2>2. Pipeline Stage Log Viewer</h2>
+              <p class="help-text">Executes <code>inspect &rarr; test &rarr; package &rarr; deploy</code> with strict command allowlisting.</p>
+            </div>
+            <div class="pipeline-controls">
+              <select id="pipeline-env-select" aria-label="Target environment">
+                <option value="preview">preview</option>
+                <option value="staging" selected>staging</option>
+                <option value="production">production</option>
+              </select>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="pipeline-live-tests" checked />
+                Live Sandbox Tests
+              </label>
+              <button type="button" id="run-pipeline-btn" class="btn btn-primary">Run Auto-Deploy Pipeline</button>
+            </div>
+          </div>
+
+          <div id="pipeline-run-meta" class="run-meta-bar hidden">
+            <span id="run-status-pill" class="pill pill-neutral">-</span>
+            <span id="run-summary-text" class="run-summary"></span>
+            <select id="run-history-select" aria-label="Pipeline run history"></select>
+          </div>
+
+          <div id="stage-stepper" class="stage-stepper">
+            <div class="empty-state">Click <strong>Run Auto-Deploy Pipeline</strong> to execute and stream stage logs.</div>
+          </div>
+        </section>
+
+        <!-- Generated Dockerfile & CI Config Preview / Copy -->
+        <section class="card">
+          <div class="card-header wrap">
+            <div>
+              <h2>3. Generated Dockerfile &amp; CI Config</h2>
+              <p class="help-text">Production multi-stage / non-root container &amp; GitHub Actions workflows.</p>
+            </div>
+            <div class="artifact-actions">
+              <input type="number" id="override-port" class="input-sm" placeholder="Port override" min="1" max="65535" />
+              <button type="button" id="regenerate-btn" class="btn btn-secondary btn-xs">Regenerate</button>
+              <button type="button" id="copy-artifact-btn" class="btn btn-primary btn-xs">Copy Config</button>
+              <a id="download-artifact-link" class="btn btn-ghost btn-xs" download>Download</a>
+            </div>
+          </div>
+
+          <div id="artifact-tabs" class="artifact-tabs" role="tablist"></div>
+          <div id="artifact-lint-bar" class="lint-bar hidden"></div>
+          <pre id="artifact-code" class="code-viewer">No artifacts generated yet.</pre>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
